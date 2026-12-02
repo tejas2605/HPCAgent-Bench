@@ -1,0 +1,4 @@
+# Generated profiler reports and text summaries.
+*.ncu-rep
+*.ncu-repz
+*.txt

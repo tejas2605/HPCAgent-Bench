@@ -1,0 +1,17 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "preset": "M",
+  "vertices": 8192,
+  "edges": 196608,
+  "input_dtype": "int64",
+  "input_seed": 0,
+  "timed_repetitions_per_run": 30,
+  "timing": "GPU-event median per complete call, milliseconds",
+  "source": "Three comparison outputs supplied by the user; each run measured all four versions. No new benchmarks were run for this plot.",
+  "opt3_configuration": "Two lanes per edge, 64 edges per program, four warps",
+  "runs": [
+    {"baseline": 0.439760, "opt1": 0.330528, "opt2": 0.249184, "opt3": 0.244560},
+    {"baseline": 0.439024, "opt1": 0.329712, "opt2": 0.247456, "opt3": 0.244512},
+    {"baseline": 0.437920, "opt1": 0.333504, "opt2": 0.246800, "opt3": 0.245056}
+  ]
+}
