@@ -1,3 +1,6 @@
 [submodule "third_party/KernelBench"]
 	path = third_party/KernelBench
 	url = https://github.com/ScalingIntelligence/KernelBench
+[submodule "third_party/graphblast"]
+	path = third_party/graphblast
+	url = https://github.com/tejas2605/graphblast.git
