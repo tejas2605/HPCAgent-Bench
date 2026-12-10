@@ -17,6 +17,26 @@ Scripts set up the environment automatically. Checks print to the terminal only.
 Comparisons validate both versions and save medians, speedup, and 30 timing samples
 per version. Profiling saves the Nsight report, `details.txt`, and `metadata.txt`.
 
+For the final baseline/edge/vertex comparison on L and XL, seeds 0–4:
+
+```bash
+bash tejas_graph_workloads/scripts/compare_final_triangle_count.sh
+```
+
+This fills `results/triangle_count/compare_L_XL_seeds0-4.csv`, whose graph statistics
+are already populated. Each row is validated against the compiled reference, using
+one shared graph, five warmup calls and 30 CUDA-event timing repetitions per version.
+Timing covers the complete call, including internal allocations and reductions;
+generation, preprocessing, transfers and compilation are excluded. Only baseline
+time is stored; final versions report speedups, plus `vertex_to_edge_ratio`
+(`vertex time / edge time`).
+The work estimate is `min(d_u, d_v) * ceil(log2(max(d_u, d_v) + 1))` per edge,
+summed over outgoing edges for each vertex. Shorter-list percentiles are taken
+across all edges; CV uses population standard deviation divided by the mean.
+The CSV retains graph size, outgoing-degree statistics, shorter-list mean/p95,
+estimated edge-work mean, edge/vertex work CVs, and performance results.
+Decimal values are rounded to three places; GPU/setup metadata is omitted.
+
 Select any version below, or use `baseline` or `init`. Every comparison uses the
 shared GraphBLAST-derived baseline.
 

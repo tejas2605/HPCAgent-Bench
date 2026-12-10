@@ -1,1 +1,4 @@
 results/*
+!results/triangle_count/
+results/triangle_count/*
+!results/triangle_count/compare_L_XL_seeds0-4.csv
