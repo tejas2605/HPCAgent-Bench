@@ -1,22 +1,52 @@
-# Triangle-count baseline
+# Triangle-count experiments
 
 Prepare `.venv` once using the [student-cluster guide](../docs/student_cluster_triton.md).
 Run from the repository root:
 
 ```bash
-# Enter a GPU node
 srun --gpus 5060ti:1 --pty -A dphpc -t 30 bash --login
 
-# Check correctness on M (terminal output only)
-bash tejas_graph_workloads/scripts/check_triangle_count.sh
-
-# Validate and profile on L
-bash tejas_graph_workloads/scripts/profile_triangle_count.sh
+for version in edge_parallel/final vertex_parallel/final; do
+    bash tejas_graph_workloads/scripts/check_triangle_count.sh M "$version"
+    bash tejas_graph_workloads/scripts/compare_triangle_count.sh L "$version" 30
+    bash tejas_graph_workloads/scripts/profile_triangle_count.sh L "$version"
+done
 ```
 
-Both scripts set up the environment automatically. Pass a preset as the first
-argument to override the default, for example `profile_triangle_count.sh M`.
+Scripts set up the environment automatically. Checks print to the terminal only.
+Comparisons validate both versions and save medians, speedup, and 30 timing samples
+per version. Profiling saves the Nsight report, `details.txt`, and `metadata.txt`.
 
-Profiling saves only the full Nsight report, `details.txt`, and `metadata.txt` in
-`tejas_graph_workloads/results/triangle_count/profile_L_baseline/` (or the selected
-preset). Rerunning the same preset overwrites these files.
+Select any version below, or use `baseline` or `init`. Every comparison uses the
+shared GraphBLAST-derived baseline.
+
+| Version | Edge parallel | Vertex parallel |
+| --- | --- | --- |
+| `opt1` | One warp per edge | Four vertices per CTA, ordinary Triton |
+| `opt2` | Fixed search iterations | Independent Gluon workers |
+| `opt3` | Shorter-list probing | Fixed search iterations |
+| `opt4` | Subwarps | Shorter-list probing |
+| `opt5` | — | Intra-vertex subwarps |
+| `final` | Narrow arithmetic, calculated bounds, CTA counts | Narrow arithmetic, calculated bounds, vertex counts |
+
+For example, use `edge_parallel/opt3` or `vertex_parallel/opt4`.
+Both final versions use eight lanes per edge, with autotuning disabled.
+Versions with six fixed search iterations require searched lists of at most 63 entries.
+
+Results use the same family folders as the implementations:
+
+```text
+results/triangle_count/
+    profile_L_baseline/
+    compare_L_init.txt
+    edge_parallel/compare_L_final.txt
+    edge_parallel/profile_L_final/
+    vertex_parallel/compare_L_final.txt
+    vertex_parallel/profile_L_final/
+```
+
+The default input seed is zero. Override it with
+`HPCAGENT_BENCH_SEEDS_INPUT_DIST=1 bash ...`; nonzero-seed results include
+`_seed1` in their names. Rerunning the same preset, version, and seed overwrites
+its results. Existing results were renamed to match the new numbering; saved
+measurements and raw Nsight reports are unchanged.

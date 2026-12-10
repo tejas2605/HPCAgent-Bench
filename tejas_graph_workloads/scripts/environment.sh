@@ -14,4 +14,6 @@ ulimit -s "$(ulimit -H -s)"
 export PYTHONPATH="$repo_dir${PYTHONPATH:+:$PYTHONPATH}"
 
 export HPCAGENT_BENCH_GRADING_SEAL=false
-export HPCAGENT_BENCH_SEEDS_INPUT_DIST=0
+export HPCAGENT_BENCH_SEEDS_INPUT_DIST="${HPCAGENT_BENCH_SEEDS_INPUT_DIST:-0}"
+# Local runs use one CPU-reference slot within the Slurm allocation.
+export HPCAGENT_BENCH_JUDGE_CPU_SLOTS_PER_NODE=1
