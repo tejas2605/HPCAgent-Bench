@@ -37,6 +37,26 @@ The CSV retains graph size, outgoing-degree statistics, shorter-list mean/p95,
 estimated edge-work mean, edge/vertex work CVs, and performance results.
 Decimal values are rounded to three places; GPU/setup metadata is omitted.
 
+Generate the paper figures from saved results (no GPU needed):
+
+```bash
+python tejas_graph_workloads/plots/plot_triangle_count.py
+```
+
+`plots/` receives vector PDFs, 400 dpi PNGs and the CSV behind each plot
+(`triangle_count_progression` and `triangle_count_workload_variation`). The progression
+uses historical L/seed-0 comparisons (one warmup, 30 calls) with 95% timing-bootstrap
+intervals. Its work-mapping stage compares edge Opt1 with vertex Opt2 (Gluon).
+The final bars use geometric means across five seeds per workload (five warmups,
+30 calls), with whiskers showing the seed minimum and maximum. These are ranges,
+not confidence intervals: five seeds fall below the repository's minimum-sample
+rule for confidence intervals. Progression CIs use black capped whiskers drawn
+over the markers so narrow intervals remain visible. Both axes use log2 ratios
+labelled as speedups; the bar axis starts at 1.5x. These are different experiments; their final points need
+not coincide. Plotting reuses the shared palette, style, statistics and PDF/PNG export.
+The small L timing-text inputs are included with the artifacts so these figures
+can be regenerated after checkout; full profiler reports remain local.
+
 Select any version below, or use `baseline` or `init`. Every comparison uses the
 shared GraphBLAST-derived baseline.
 

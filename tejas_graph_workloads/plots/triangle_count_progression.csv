@@ -1,0 +1,13 @@
+family,stage,version,speedup,low,high,calls,method,baseline_ms,candidate_ms
+edge_parallel,Baseline,baseline,1.000000,1.000000,1.000000,0,identity,,
+edge_parallel,Work mapping,opt1,0.890018,0.889296,0.891425,30,bootstrap-percentile(runs),3.554560,3.993808
+edge_parallel,Fixed search,opt2,1.166513,1.161781,1.170864,30,bootstrap-percentile(runs),3.570464,3.060800
+edge_parallel,Shorter list,opt3,1.279318,1.278242,1.280499,30,bootstrap-percentile(runs),3.556096,2.779680
+edge_parallel,Subwarp,opt4,2.156867,2.146833,2.160497,30,bootstrap-percentile(runs),3.821968,1.772000
+edge_parallel,Final,final,2.593566,2.576883,2.599708,30,bootstrap-percentile(runs),3.561568,1.373232
+vertex_parallel,Baseline,baseline,1.000000,1.000000,1.000000,0,identity,,
+vertex_parallel,Work mapping,opt2,1.112256,1.111778,1.113912,30,bootstrap-percentile(runs),3.665408,3.295472
+vertex_parallel,Fixed search,opt3,1.267747,1.265565,1.273038,30,bootstrap-percentile(runs),3.684256,2.906144
+vertex_parallel,Shorter list,opt4,1.723467,1.710080,1.731148,30,bootstrap-percentile(runs),3.766064,2.185168
+vertex_parallel,Subwarp,opt5,2.196833,2.186044,2.204339,30,bootstrap-percentile(runs),3.580944,1.630048
+vertex_parallel,Final,final,2.460231,2.441549,2.485909,30,bootstrap-percentile(runs),3.582608,1.456208

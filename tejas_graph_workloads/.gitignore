@@ -2,3 +2,8 @@ results/*
 !results/triangle_count/
 results/triangle_count/*
 !results/triangle_count/compare_L_XL_seeds0-4.csv
+!results/triangle_count/edge_parallel/
+!results/triangle_count/vertex_parallel/
+results/triangle_count/*/*
+!results/triangle_count/*/compare_L_*.txt
+!plots/triangle_count_*.csv
