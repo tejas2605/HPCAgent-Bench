@@ -1,4 +1,4 @@
-# Triangle-count experiments
+# Graph workload experiments
 
 Prepare `.venv` once using the [student-cluster guide](../docs/student_cluster_triton.md).
 Run from the repository root:
@@ -8,8 +8,8 @@ srun --gpus 5060ti:1 --pty -A dphpc -t 30 bash --login
 
 for version in edge_parallel/final vertex_parallel/final; do
     bash tejas_graph_workloads/scripts/check_triangle_count.sh M "$version"
-    bash tejas_graph_workloads/scripts/compare_triangle_count.sh L "$version" 30
-    bash tejas_graph_workloads/scripts/profile_triangle_count.sh L "$version"
+    bash tejas_graph_workloads/scripts/benchmark_graph.sh triangle_count L "$version" 30
+    bash tejas_graph_workloads/scripts/profile_graph.sh triangle_count L "$version"
 done
 ```
 
@@ -90,3 +90,46 @@ The default input seed is zero. Override it with
 `_seed1` in their names. Rerunning the same preset, version, and seed overwrites
 its results. Existing results were renamed to match the new numbering; saved
 measurements and raw Nsight reports are unchanged.
+
+Check the sparse BFS baselines on the same generated graph against NumPy:
+
+```bash
+bash tejas_graph_workloads/scripts/check_bfs.sh M both
+```
+
+Use `push` or `pull` to check one baseline, and an optional third argument for the
+seed. `scripts/bfs_inputs.py` builds outgoing CSR and incoming CSC on the CPU.
+Each baseline is checked three times with fresh levels. Checks print only;
+the original BFS input generator, references and YAML remain unchanged.
+
+Save BFS baseline timings and profile each direction on L:
+
+```bash
+for direction in push pull; do
+    bash tejas_graph_workloads/scripts/profile_graph.sh bfs L "$direction/baseline"
+done
+```
+
+Each command first validates and saves the median and 30 complete-call GPU-event
+timings after five warmups, then profiles one traversal after a separate warmup.
+Graph generation, conversion, transfers and level resets are outside timing.
+Results go to `results/bfs/{push,pull}/time_L_baseline.txt` and
+`results/bfs/{push,pull}/profile_L_baseline/{bfs.ncu-rep,details.txt,metadata.txt}`.
+Nonzero seeds add `_seedN` after the preset, as for triangle count.
+
+For timing only, run `bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs L push/baseline 30`.
+The previous triangle-count script names remain supported.
+
+Compare each sparse baseline with the original dense `bfs_triton.py` (`init`):
+
+```bash
+for direction in push pull; do
+    bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs L "$direction/baseline" 30 --compare-init
+done
+```
+
+Each pair uses the same graph, five warmups per version and 30 calls per version,
+alternating timing order. Both outputs are validated against NumPy. Medians,
+speedup (`init time / baseline time`) and samples are saved to
+`results/bfs/{push,pull}/compare_L_baseline_vs_init.txt`. Conversion is excluded,
+so this comparison includes the effect of dense versus sparse storage.

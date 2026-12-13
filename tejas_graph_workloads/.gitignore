@@ -6,4 +6,11 @@ results/triangle_count/*
 !results/triangle_count/vertex_parallel/
 results/triangle_count/*/*
 !results/triangle_count/*/compare_L_*.txt
+!results/bfs/
+results/bfs/*
+!results/bfs/push/
+!results/bfs/pull/
+results/bfs/*/*
+!results/bfs/*/time_*.txt
+!results/bfs/*/compare_*.txt
 !plots/triangle_count_*.csv
