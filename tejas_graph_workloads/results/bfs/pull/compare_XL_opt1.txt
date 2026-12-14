@@ -1,0 +1,12 @@
+BFS: XL, NVIDIA GeForce RTX 5060 Ti
+Implementation: pull/opt1; input seed: 0; graph/level dtype: int64
+Vertices: 30000; directed edges: 134995856; BFS levels: 3
+Warm-up calls per version: 5; timed calls per version: 30
+GPU-event medians per complete call, including internal allocations and frontier reductions.
+Excludes generation, CSR/CSC construction, transfers, input reset and compilation.
+baseline: 4.932672 ms
+opt1: 2.544912 ms
+Speedup over baseline: 1.938x
+
+baseline samples (ms): 5.146720, 5.069248, 5.058048, 5.001760, 5.000320, 4.934240, 4.925792, 4.925824, 4.934464, 4.923648, 4.927392, 4.923040, 4.947520, 4.921312, 4.935072, 4.933120, 4.924224, 4.924384, 4.936000, 4.932224, 4.935936, 4.927968, 4.934016, 4.931808, 4.925440, 4.920704, 4.935296, 4.927328, 4.936288, 4.930816
+opt1 samples (ms): 2.746144, 2.707776, 2.655360, 2.631808, 2.550656, 2.562368, 2.542208, 2.554400, 2.546720, 2.527680, 2.549632, 2.533632, 2.546112, 2.540416, 2.549024, 2.550400, 2.554336, 2.536288, 2.536160, 2.529216, 2.543008, 2.536352, 2.545440, 2.537792, 2.553664, 2.529536, 2.533920, 2.544384, 2.532544, 2.541120

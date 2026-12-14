@@ -14,7 +14,7 @@ if [[ "$workload" == bfs ]]; then
     implementation="${3:-push/baseline}"
     checker=(python -u tejas_graph_workloads/scripts/check_bfs.py \
         --preset "$preset" --direction "${implementation%/*}" --version "${implementation##*/}" --repeat 2 --profile)
-    kernel_filter='regex:prepare_frontier|expand_frontier|update_levels'
+    kernel_filter='regex:prepare_frontier|expand_frontier|expand_push|expand_pull|update_levels'
 elif [[ "$workload" == triangle_count ]]; then
     checker=(python -u tejas_graph_workloads/scripts/check_triangle_count.py \
         --preset "$preset" --version "$implementation")

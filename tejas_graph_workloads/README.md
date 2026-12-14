@@ -176,3 +176,40 @@ bash tejas_graph_workloads/scripts/profile_graph.sh bfs XL push/opt3
 ```
 
 Results go to `results/bfs/push/compare_XL_opt3.txt` and `profile_XL_opt3/`.
+
+Pull opt1 stops after the first 32-entry incoming-neighbour tile containing a
+frontier vertex, with the baseline's mapping and traversal control unchanged:
+
+```bash
+bash tejas_graph_workloads/scripts/check_bfs.sh M pull/opt1
+bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs XL pull/opt1 30
+bash tejas_graph_workloads/scripts/profile_graph.sh bfs XL pull/opt1
+```
+
+Results go to `results/bfs/pull/compare_XL_opt1.txt` and `profile_XL_opt1/`.
+
+Pull opt2 retains opt1 for frontiers smaller than `N/32`. For larger frontiers,
+the XL, seed 0 tuning winner is pinned: eight lanes per destination, eight
+destinations per CTA and two warps. Autotuning is commented out.
+
+```bash
+bash tejas_graph_workloads/scripts/check_bfs.sh XL pull/opt2
+bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs XL pull/opt2 30
+bash tejas_graph_workloads/scripts/profile_graph.sh bfs XL pull/opt2
+```
+
+Results go to `results/bfs/pull/compare_XL_opt2.txt` and `profile_XL_opt2/`.
+
+Hybrid BFS combines push opt3 and pull opt2 with frontier-size direction
+selection. Compare it with both push and pull baselines on the same graph:
+
+```bash
+bash tejas_graph_workloads/scripts/check_bfs.sh M hybrid/final
+bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs XL hybrid/final 30
+bash tejas_graph_workloads/scripts/profile_graph.sh bfs XL hybrid/final
+```
+
+The comparison uses five warmups and 30 timings per version, rotating their order
+and validating every timed output. CSR/CSC construction and transfers precede
+timing; internal allocations, level updates and compaction are included.
+Results go to `results/bfs/hybrid/compare_XL_final.txt` and `profile_XL_final/`.

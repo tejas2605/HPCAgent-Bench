@@ -2,7 +2,7 @@
 # Copyright 2026 ETH Zurich and the HPCAgent-Bench authors.
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Usage: bash tejas_graph_workloads/scripts/check_bfs.sh [M] [push|pull|both|push/opt1|push/opt2] [seed]
+# Usage: bash tejas_graph_workloads/scripts/check_bfs.sh [M] [push|pull|both|direction/version] [seed]
 set -eo pipefail
 
 # A core dump lands in the crashing process's CWD (the checkout) and Slurm propagates the

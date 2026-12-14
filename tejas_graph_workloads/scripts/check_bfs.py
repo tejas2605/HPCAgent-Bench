@@ -1,7 +1,7 @@
 # Copyright 2026 ETH Zurich and the HPCAgent-Bench authors.
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Validate sparse push/pull BFS against the existing dense NumPy reference."""
+"""Validate sparse push, pull and hybrid BFS against the dense NumPy reference."""
 
 import argparse
 import importlib
@@ -19,9 +19,12 @@ FORMATS = {"push": to_csr, "pull": to_csc}
 VERSIONS = {
     "push/baseline": "push.bfs_triton_graphblast",
     "pull/baseline": "pull.bfs_triton_graphblast",
+    "pull/opt1": "pull.bfs_triton_opt1",
+    "pull/opt2": "pull.bfs_triton_opt2",
     "push/opt1": "push.bfs_triton_opt1",
     "push/opt2": "push.bfs_triton_opt2",
     "push/opt3": "push.bfs_triton_opt3",
+    "hybrid/final": "hybrid.bfs_triton_final",
 }
 
 
@@ -36,17 +39,21 @@ def load_inputs(preset: Preset, seed: int) -> tuple[Benchmark, dict, np.ndarray]
 
 def prepare_version(
     bench: Benchmark, data: dict, version: str
-) -> tuple[ModuleType, torch.Tensor, torch.Tensor, torch.Tensor]:
+) -> tuple[ModuleType, tuple[torch.Tensor, ...], torch.Tensor]:
     direction = version.split("/")[0]
-    print(f"Preparing {direction}: {'CSR' if direction == 'push' else 'CSC'}")
-    rowptr, colidx = FORMATS[direction](data["graph"])
-    print(f"Vertices: {data['N']}; directed edges: {colidx.size}")
+    storage = "CSR + CSC" if direction == "hybrid" else ("CSR" if direction == "push" else "CSC")
+    print(f"Preparing {direction}: {storage}")
+    formats = (to_csr, to_csc) if direction == "hybrid" else (FORMATS[direction],)
+    inputs = []
+    for convert in formats:
+        rowptr, colidx = convert(data["graph"])
+        inputs.extend((torch.from_numpy(rowptr).cuda(), torch.from_numpy(colidx).cuda()))
+    print(f"Vertices: {data['N']}; directed edges: {inputs[1].numel()}")
     package = bench.impl_module().rsplit(".", 1)[0]
     module = importlib.import_module(f"{package}.{VERSIONS[version]}")
     return (
         module,
-        torch.from_numpy(rowptr).cuda(),
-        torch.from_numpy(colidx).cuda(),
+        tuple(inputs),
         torch.from_numpy(data["level"]).cuda(),
     )
 
@@ -54,7 +61,7 @@ def prepare_version(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preset", choices=("S", "M", "L", "XL"), default="M")
-    parser.add_argument("--direction", choices=("push", "pull", "both"), default="both")
+    parser.add_argument("--direction", choices=("push", "pull", "hybrid", "both"), default="both")
     parser.add_argument("--version", default="baseline")
     parser.add_argument("--seed", type=int, default=config.current().seeds.input_dist)
     parser.add_argument("--repeat", type=int, default=3)
@@ -74,7 +81,7 @@ def main() -> None:
     n = int(data["N"])
     for direction in directions:
         name = f"{direction}/{args.version}"
-        module, rowptr, colidx, source_levels = prepare_version(bench, data, name)
+        module, inputs, source_levels = prepare_version(bench, data, name)
 
         for call in range(args.repeat):
             level = source_levels.clone()
@@ -82,7 +89,7 @@ def main() -> None:
             if profiling:
                 torch.cuda.synchronize()
                 torch.cuda.profiler.start()
-            module.bfs(rowptr, colidx, level, n)
+            module.bfs(*inputs, level, n)
             if profiling:
                 torch.cuda.synchronize()
                 torch.cuda.profiler.stop()

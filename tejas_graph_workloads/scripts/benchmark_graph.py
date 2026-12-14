@@ -65,25 +65,34 @@ def benchmark_bfs(args: argparse.Namespace) -> None:
     direction = Path(args.version).parent.name
     print(f"BFS: {args.preset}, seed {seed}, {args.version}")
     bench, data, expected = load_inputs(Preset[args.preset], seed)
-    module, rowptr, colidx, source_levels = prepare_version(bench, data, args.version)
+    module, inputs, source_levels = prepare_version(bench, data, args.version)
     n = int(data["N"])
     level = source_levels.clone()
     selected = Path(args.version).name
-    implementations = {selected: (module.bfs, (rowptr, colidx))}
-    if selected != "baseline":
+    implementations = {selected: (module.bfs, inputs)}
+    if direction == "hybrid":
+        package = bench.impl_module().rsplit(".", 1)[0]
+        push = importlib.import_module(f"{package}.{BFS_VERSIONS['push/baseline']}")
+        pull = importlib.import_module(f"{package}.{BFS_VERSIONS['pull/baseline']}")
+        implementations = {
+            "push/baseline": (push.bfs, inputs[:2]),
+            "pull/baseline": (pull.bfs, inputs[2:]),
+            **implementations,
+        }
+    elif selected != "baseline":
         package = bench.impl_module().rsplit(".", 1)[0]
         baseline = importlib.import_module(f"{package}.{BFS_VERSIONS[f'{direction}/baseline']}")
-        implementations = {"baseline": (baseline.bfs, (rowptr, colidx)), **implementations}
+        implementations = {"baseline": (baseline.bfs, inputs), **implementations}
     if args.compare_init:
         original = importlib.import_module(bench.impl_module("triton"))
         graph = torch.from_numpy(data["graph"]).cuda()
         implementations = {"init": (original.bfs, (graph,)), **implementations}
 
     warmup = 5
-    for kernel, inputs in implementations.values():
+    for kernel, call_inputs in implementations.values():
         for _ in range(warmup):
             level.copy_(source_levels)
-            kernel(*inputs, level, n)
+            kernel(*call_inputs, level, n)
         np.testing.assert_array_equal(level.cpu().numpy(), expected)
 
     start = torch.cuda.Event(enable_timing=True)
@@ -91,11 +100,12 @@ def benchmark_bfs(args: argparse.Namespace) -> None:
     samples = {name: [] for name in implementations}
     order = tuple(implementations)
     for repetition in range(args.repeat):
-        for name in order if repetition % 2 == 0 else order[::-1]:
-            kernel, inputs = implementations[name]
+        rotation = repetition % len(order)
+        for name in order[rotation:] + order[:rotation]:
+            kernel, call_inputs = implementations[name]
             level.copy_(source_levels)
             start.record()
-            kernel(*inputs, level, n)
+            kernel(*call_inputs, level, n)
             end.record()
             end.synchronize()
             samples[name].append(start.elapsed_time(end))
@@ -104,18 +114,22 @@ def benchmark_bfs(args: argparse.Namespace) -> None:
     summary = (
         f"BFS: {args.preset}, {torch.cuda.get_device_name()}\n"
         f"Implementation: {args.version}; input seed: {seed}; graph/level dtype: int64\n"
-        f"Vertices: {n}; directed edges: {colidx.numel()}; BFS levels: {int(expected.max()) + 1}\n"
+        f"Vertices: {n}; directed edges: {inputs[1].numel()}; BFS levels: {int(expected.max()) + 1}\n"
         f"Warm-up calls per version: {warmup}; timed calls per version: {args.repeat}\n"
         "GPU-event medians per complete call, including internal allocations and frontier reductions.\n"
         "Excludes generation, CSR/CSC construction, transfers, input reset and compilation.\n"
     )
     for name, values in samples.items():
         summary += f"{name}: {median(values):.6f} ms\n"
-    if selected != "baseline":
+    if direction == "hybrid":
+        for name in ("push/baseline", "pull/baseline"):
+            summary += f"Speedup over {name}: {median(samples[name]) / median(samples[selected]):.3f}x\n"
+        summary += "All versions use the same graph and shared CSR/CSC inputs. Timing order rotates.\n"
+    elif selected != "baseline":
         summary += f"Speedup over baseline: {median(samples['baseline']) / median(samples[selected]):.3f}x\n"
     if args.compare_init:
         summary += f"Speedup over init: {median(samples['init']) / median(samples[selected]):.3f}x\n"
-        summary += "init uses dense storage; sparse versions use preconverted CSR/CSC. Timing order alternates.\n"
+        summary += "init uses dense storage; sparse versions use preconverted CSR/CSC. Timing order rotates.\n"
     preset = args.preset if seed == 0 else f"{args.preset}_seed{seed}"
     if args.compare_init:
         filename = f"compare_{preset}_{selected}_vs_init.txt"
