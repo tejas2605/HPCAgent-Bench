@@ -12,15 +12,8 @@ implementation="${3:-edge_parallel/final}"
 ncu="${NCU:-/cluster/data/cuda/x86_64/13.2/bin/ncu}"
 if [[ "$workload" == bfs ]]; then
     implementation="${3:-push/baseline}"
-    case "$implementation" in
-        push/baseline|pull/baseline) ;;
-        *) echo "BFS version must be push/baseline or pull/baseline." >&2; exit 1 ;;
-    esac
-    # Save ordinary event timings before profiling, without Nsight overhead.
-    python -u tejas_graph_workloads/scripts/benchmark_graph.py \
-        --workload bfs --preset "$preset" --version "$implementation" --repeat 30
     checker=(python -u tejas_graph_workloads/scripts/check_bfs.py \
-        --preset "$preset" --direction "${implementation%/*}" --repeat 2 --profile)
+        --preset "$preset" --direction "${implementation%/*}" --version "${implementation##*/}" --repeat 2 --profile)
     kernel_filter='regex:prepare_frontier|expand_frontier|update_levels'
 elif [[ "$workload" == triangle_count ]]; then
     checker=(python -u tejas_graph_workloads/scripts/check_triangle_count.py \

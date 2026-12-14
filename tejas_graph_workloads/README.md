@@ -102,7 +102,19 @@ seed. `scripts/bfs_inputs.py` builds outgoing CSR and incoming CSC on the CPU.
 Each baseline is checked three times with fresh levels. Checks print only;
 the original BFS input generator, references and YAML remain unchanged.
 
-Save BFS baseline timings and profile each direction on L:
+Save BFS baseline timings on L:
+
+```bash
+for direction in push pull; do
+    bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs L "$direction/baseline" 30
+done
+```
+
+Each command validates and saves the median and 30 complete-call GPU-event
+timings after five warmups to `results/bfs/{push,pull}/time_L_baseline.txt`.
+Graph generation, conversion, transfers and level resets are outside timing.
+
+Profile separately:
 
 ```bash
 for direction in push pull; do
@@ -110,14 +122,10 @@ for direction in push pull; do
 done
 ```
 
-Each command first validates and saves the median and 30 complete-call GPU-event
-timings after five warmups, then profiles one traversal after a separate warmup.
-Graph generation, conversion, transfers and level resets are outside timing.
-Results go to `results/bfs/{push,pull}/time_L_baseline.txt` and
-`results/bfs/{push,pull}/profile_L_baseline/{bfs.ncu-rep,details.txt,metadata.txt}`.
+Profiling validates and captures one traversal after one warmup, saving the
+Nsight report, `details.txt` and `metadata.txt` in
+`results/bfs/{push,pull}/profile_L_baseline/`. It does not run timing benchmarks.
 Nonzero seeds add `_seedN` after the preset, as for triangle count.
-
-For timing only, run `bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs L push/baseline 30`.
 The previous triangle-count script names remain supported.
 
 Compare each sparse baseline with the original dense `bfs_triton.py` (`init`):
@@ -133,3 +141,38 @@ alternating timing order. Both outputs are validated against NumPy. Medians,
 speedup (`init time / baseline time`) and samples are saved to
 `results/bfs/{push,pull}/compare_L_baseline_vs_init.txt`. Conversion is excluded,
 so this comparison includes the effect of dense versus sparse storage.
+
+Push opt1 compacts the frontier and launches one warp per active vertex:
+
+```bash
+bash tejas_graph_workloads/scripts/check_bfs.sh M push/opt1
+bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs L push/opt1 30
+bash tejas_graph_workloads/scripts/profile_graph.sh bfs L push/opt1
+```
+
+The benchmark compares opt1 against the current push baseline over 30 calls,
+saving `results/bfs/push/compare_L_opt1.txt`. The separate profiling command
+saves its results in `results/bfs/push/profile_L_opt1/`.
+
+Push opt2 distributes each active vertex's adjacency tiles across multiple CTAs.
+Autotuning is commented out. The L, seed 0 winners are pinned as
+`(TILE, SPLIT, num_warps) = (128, 16, 4)` for frontiers below 128 vertices and
+`(128, 1, 4)` otherwise. The threshold itself was not tuned.
+
+```bash
+bash tejas_graph_workloads/scripts/check_bfs.sh L push/opt2
+bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs L push/opt2 30
+bash tejas_graph_workloads/scripts/profile_graph.sh bfs L push/opt2
+```
+
+Results go to `results/bfs/push/compare_L_opt2.txt` and `profile_L_opt2/`.
+
+Push opt3 uses relaxed GPU-scoped atomic OR with opt2's pinned configurations:
+
+```bash
+bash tejas_graph_workloads/scripts/check_bfs.sh M push/opt3
+bash tejas_graph_workloads/scripts/benchmark_graph.sh bfs XL push/opt3 30
+bash tejas_graph_workloads/scripts/profile_graph.sh bfs XL push/opt3
+```
+
+Results go to `results/bfs/push/compare_XL_opt3.txt` and `profile_XL_opt3/`.

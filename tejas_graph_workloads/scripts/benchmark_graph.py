@@ -1,7 +1,7 @@
 # Copyright 2026 ETH Zurich and the HPCAgent-Bench authors.
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Benchmark triangle-count versions or sparse BFS baselines using GPU events."""
+"""Benchmark triangle-count and sparse BFS versions using GPU events."""
 
 import argparse
 import importlib
@@ -58,16 +58,22 @@ def benchmark_triangle_count(args: argparse.Namespace) -> None:
 
 
 def benchmark_bfs(args: argparse.Namespace) -> None:
-    from check_bfs import load_inputs, prepare_baseline
+    from check_bfs import VERSIONS as BFS_VERSIONS
+    from check_bfs import load_inputs, prepare_version
 
     seed = config.current().seeds.input_dist
     direction = Path(args.version).parent.name
     print(f"BFS: {args.preset}, seed {seed}, {args.version}")
     bench, data, expected = load_inputs(Preset[args.preset], seed)
-    baseline, rowptr, colidx, source_levels = prepare_baseline(bench, data, direction)
+    module, rowptr, colidx, source_levels = prepare_version(bench, data, args.version)
     n = int(data["N"])
     level = source_levels.clone()
-    implementations = {"baseline": (baseline.bfs, (rowptr, colidx))}
+    selected = Path(args.version).name
+    implementations = {selected: (module.bfs, (rowptr, colidx))}
+    if selected != "baseline":
+        package = bench.impl_module().rsplit(".", 1)[0]
+        baseline = importlib.import_module(f"{package}.{BFS_VERSIONS[f'{direction}/baseline']}")
+        implementations = {"baseline": (baseline.bfs, (rowptr, colidx)), **implementations}
     if args.compare_init:
         original = importlib.import_module(bench.impl_module("triton"))
         graph = torch.from_numpy(data["graph"]).cuda()
@@ -105,11 +111,18 @@ def benchmark_bfs(args: argparse.Namespace) -> None:
     )
     for name, values in samples.items():
         summary += f"{name}: {median(values):.6f} ms\n"
+    if selected != "baseline":
+        summary += f"Speedup over baseline: {median(samples['baseline']) / median(samples[selected]):.3f}x\n"
     if args.compare_init:
-        summary += f"Speedup over init: {median(samples['init']) / median(samples['baseline']):.3f}x\n"
-        summary += "init uses dense storage; baseline uses preconverted CSR/CSC. Timing order alternates.\n"
+        summary += f"Speedup over init: {median(samples['init']) / median(samples[selected]):.3f}x\n"
+        summary += "init uses dense storage; sparse versions use preconverted CSR/CSC. Timing order alternates.\n"
     preset = args.preset if seed == 0 else f"{args.preset}_seed{seed}"
-    filename = f"compare_{preset}_baseline_vs_init.txt" if args.compare_init else f"time_{preset}_baseline.txt"
+    if args.compare_init:
+        filename = f"compare_{preset}_{selected}_vs_init.txt"
+    elif selected == "baseline":
+        filename = f"time_{preset}_baseline.txt"
+    else:
+        filename = f"compare_{preset}_{selected}.txt"
     output = ROOT / "results/bfs" / direction / filename
     output.parent.mkdir(parents=True, exist_ok=True)
     raw = "\n".join(
@@ -127,7 +140,7 @@ def main() -> None:
     parser.add_argument("--version")
     parser.add_argument("--repeat", type=int, default=30)
     parser.add_argument(
-        "--compare-init", action="store_true", help="Compare a BFS baseline with the original dense Triton."
+        "--compare-init", action="store_true", help="Compare a BFS version with the original dense Triton."
     )
     args = parser.parse_args()
     if args.repeat < 1:
@@ -136,7 +149,9 @@ def main() -> None:
         parser.error("--compare-init is only supported for bfs")
     versions = [name for name in VERSIONS if name != "baseline"]
     if args.workload == "bfs":
-        versions = ["push/baseline", "pull/baseline"]
+        from check_bfs import VERSIONS as BFS_VERSIONS
+
+        versions = list(BFS_VERSIONS)
     args.version = args.version or ("push/baseline" if args.workload == "bfs" else "edge_parallel/final")
     if args.version not in versions:
         parser.error(f"--version must be one of: {', '.join(versions)}")
